@@ -20,6 +20,8 @@ The script writes a CSV with each timed operation and a JSON report with summari
 
 Use a restricted CephX identity and a dedicated test pool. The script uses a unique run ID in every object/file name, cleans up each item after its measured delete, and never removes pools or buckets. If interrupted, the run ID is printed so any leftover keys can be found and removed.
 
+Replace `client.bench` in the example with the name of a restricted CephX identity that already exists and whose keyring is available through the selected Ceph config. The script does not create identities or change Ceph permissions.
+
 ## Example
 
 Set the S3 test credentials in your local shell environment, then run from the repository root:
