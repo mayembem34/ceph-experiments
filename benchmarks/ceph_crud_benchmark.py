@@ -150,6 +150,13 @@ class CephFSBackend(Backend):
         except Exception:
             pass
 
+    def close(self) -> None:
+        # Remove only this run's directory, and only if it is empty.
+        try:
+            self.root.rmdir()
+        except OSError:
+            pass
+
 
 class RadosBackend(Backend):
     def __init__(self, conf: str, client_id: str, pool: str):
@@ -503,6 +510,8 @@ def main() -> int:
 
     if args.objects <= 0 or args.warmup_objects < 0 or args.sample_interval <= 0:
         parser.error("--objects must be positive; --warmup-objects nonnegative; --sample-interval positive")
+    if not args.prefix or len(args.prefix) > 100 or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" for ch in args.prefix):
+        parser.error("--prefix must be 1–100 characters using only letters, numbers, dot, underscore, or hyphen")
     interfaces = [part.strip().lower() for part in args.interfaces.split(",") if part.strip()]
     if not interfaces or len(set(interfaces)) != len(interfaces) or any(x not in {"cephfs", "rados", "s3"} for x in interfaces):
         parser.error("--interfaces must contain unique values from cephfs,rados,s3")
