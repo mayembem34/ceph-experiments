@@ -1,0 +1,168 @@
+# Ceph Interface Benchmark Results
+
+**Experiment date:** 4 December 2026  
+**Repository benchmark tool:** [`benchmarks/ceph_crud_benchmark.py`](./ceph_crud_benchmark.py)  
+**Run style:** Serial, bounded baseline  
+**Status:** CephFS, RADOS, and S3/RGW tested. RBD/block storage has not yet been tested.
+
+## Purpose
+
+This experiment compares basic create, read, overwrite, and delete behavior through three Ceph interfaces:
+
+- **CephFS:** POSIX file operations through the Linux kernel CephFS client.
+- **RADOS:** Native object operations through librados.
+- **S3/RGW:** Object operations through the S3-compatible HTTP API served by RADOS Gateway.
+
+Each valid run used 4 KiB payloads, one warm-up object, and 1,000 measured objects. The benchmark ran serially from the client laptop.
+
+## How to read the measurements
+
+- **Mean latency** is the arithmetic mean across successful operations.
+- **p50, p95, and p99 latency** are the median and the 95th/99th percentile operation latency.
+- **ops/s** and **MiB/s** are the benchmark's reported aggregate rates for that operation.
+- Read operations are named by the state being read: `read_after_create` verifies a newly created object; `read_after_update` verifies the overwritten object.
+- The script verifies read contents and confirms deletion. Latencies represent the timed operation; verification work is outside the individual operation timing.
+
+## Results
+
+All latencies are in milliseconds. Throughput is shown as operations per second and MiB per second.
+
+| Interface | Operation | Successful | Mean | p50 | p95 | p99 | ops/s | MiB/s |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| CephFS | Create | 1000/1000 | 12.076 | 10.438 | 21.807 | 35.862 | 82.810 | 0.323 |
+| CephFS | Read after create | 1000/1000 | 0.165 | 0.148 | 0.243 | 0.480 | 6078.487 | 23.744 |
+| CephFS | Update overwrite | 1000/1000 | 5.099 | 4.032 | 9.521 | 16.762 | 196.102 | 0.766 |
+| CephFS | Read after update | 1000/1000 | 0.167 | 0.150 | 0.300 | 0.574 | 5986.544 | 23.385 |
+| CephFS | Delete | 1000/1000 | 9.913 | 8.510 | 18.459 | 28.663 | 100.873 | 0.000 |
+| RADOS | Create | 1000/1000 | 5.449 | 4.289 | 12.043 | 21.441 | 183.530 | 0.717 |
+| RADOS | Read after create | 1000/1000 | 0.845 | 0.575 | 2.019 | 4.624 | 1183.245 | 4.622 |
+| RADOS | Update overwrite | 1000/1000 | 5.300 | 4.023 | 10.751 | 21.235 | 188.692 | 0.737 |
+| RADOS | Read after update | 1000/1000 | 0.783 | 0.583 | 1.594 | 3.627 | 1276.729 | 4.987 |
+| RADOS | Delete | 1000/1000 | 4.774 | 3.717 | 9.734 | 14.820 | 209.466 | 0.000 |
+| S3/RGW | Create | 1000/1000 | 13.334 | 12.039 | 19.326 | 35.484 | 74.996 | 0.293 |
+| S3/RGW | Read after create | 1000/1000 | 7.042 | 6.441 | 10.102 | 16.511 | 141.999 | 0.555 |
+| S3/RGW | Update overwrite | 1000/1000 | 18.188 | 16.330 | 28.213 | 44.839 | 54.982 | 0.215 |
+| S3/RGW | Read after update | 1000/1000 | 7.048 | 6.461 | 9.982 | 18.058 | 141.882 | 0.554 |
+| S3/RGW | Delete | 1000/1000 | 12.895 | 11.597 | 18.614 | 34.896 | 77.547 | 0.000 |
+
+## Client resource measurements
+
+These are client-laptop measurements sampled about every 0.5 seconds. They do not measure CPU or memory on Ceph OSD, MDS, or RGW hosts.
+
+| Run | Samples | System CPU avg / max | Benchmark process CPU avg / max | 1-minute load avg / max | Process RSS max | Available memory before / after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| CephFS | 56 | 80.94% / 94.72% | 4.85% / 6.18% | 6.58 / 6.86 | 23.3 MiB | 11.71 / 11.68 GiB |
+| RADOS | 46 | 80.82% / 100.00% | 7.73% / 9.38% | 6.04 / 6.23 | 43.4 MiB | 11.85 / 11.89 GiB |
+| S3/RGW | 139 | 79.36% / 99.70% | 28.37% / 31.89% | 3.65 / 4.08 | 53.4 MiB | 10.63 / 10.57 GiB |
+
+System CPU and load were already high across these runs. This background client load may have affected the results, so treat them as initial measurements rather than a controlled final comparison.
+
+## What each test tells us
+
+### CephFS
+
+The CephFS kernel client completed every operation successfully. File creation and deletion took longer than the reads and overwrite in this run. The very low read latency is consistent with client-side caching being involved; it should not be read as a direct measure of uncached storage latency. The run exercised filesystem semantics, including file creation, reading, overwriting, and removal on the mounted CephFS path.
+
+### RADOS
+
+The native librados test also completed all 1,000 operations successfully after correcting the delete method. It showed lower mean create, update, and delete latency than the CephFS and S3/RGW runs in this particular setup. RADOS reads were slower than CephFS reads, but these paths use different clients, protocols, and caching behavior. This is a useful baseline for direct object access through the Ceph API.
+
+### S3/RGW
+
+The S3/RGW test completed all operations successfully through the HTTP S3-compatible endpoint. Reads and writes had higher latency than the native RADOS run, with overwrite the slowest operation. This is expected to include the RGW and HTTP/API path in addition to object storage work. The benchmark process CPU was also higher during this run, and the laptop's system CPU was busy, so the numbers should be repeated under lower and more consistent client load before drawing strong conclusions.
+
+## Step-by-step experiment process
+
+### 1. Confirm cluster health and daemons
+
+Before benchmarking, check that the cluster is available and record its state:
+
+```bash
+sudo cephadm shell -- ceph -s
+sudo cephadm shell -- ceph health detail
+sudo cephadm shell -- ceph orch ps --refresh
+```
+
+The cluster reported `HEALTH_OK` before these benchmark runs, with monitors, manager, MDS, OSDs, and RGW running. Earlier failed manager and MDS daemon instances had been restarted before testing.
+
+### 2. Prepare the CephFS mount
+
+Create the mount directory and mount the CephFS subdirectory used for the benchmark:
+
+```bash
+sudo mkdir -p /mnt/ceph-benchmark
+sudo mount -t ceph \
+  legalai@36324603-daea-11f1-88df-482ae32f12df.cephfs=/legal-corpus \
+  /mnt/ceph-benchmark
+```
+
+Confirm that the target is actually CephFS (and not a local filesystem):
+
+```bash
+findmnt --mountpoint /mnt/ceph-benchmark -o TARGET,SOURCE,FSTYPE
+```
+
+The reported filesystem type was `ceph`.
+
+### 3. Prepare native RADOS access
+
+The RADOS test used the `thesis-rados-lab` pool and CephX identity `client.bench`, with the client config at `/etc/ceph/ceph.conf` and a readable keyring at the standard client keyring path. The identity needs monitor read access and read/write access to the benchmark pool. Do not put keyring contents or secret keys into this repository.
+
+### 4. Prepare S3/RGW access
+
+The S3 test used the RGW endpoint `http://192.168.122.239:8080`, a dedicated S3 benchmark user, and the bucket `mayembe-ceph-crud-20261204`. Credentials were supplied locally to the test environment and are intentionally omitted here. The bucket was checked to be unversioned before benchmarking so deletes had the expected semantics.
+
+### 5. Activate the Python environment and dependencies
+
+From the repository, activate the environment prepared for the benchmark and install the dependencies listed by the project instructions. RADOS runs require the Python `rados` binding; S3 runs require `boto3` and `botocore`. Keep credentials out of shell history and source control.
+
+### 6. Run the CephFS test
+
+```bash
+python3 benchmarks/ceph_crud_benchmark.py \
+  --interfaces cephfs \
+  --cephfs-root /mnt/ceph-benchmark \
+  --sizes 4K \
+  --objects 1000 \
+  --warmup-objects 1
+```
+
+### 7. Run the RADOS test
+
+```bash
+python3 benchmarks/ceph_crud_benchmark.py \
+  --interfaces rados \
+  --rados-pool thesis-rados-lab \
+  --rados-id client.bench \
+  --ceph-conf /etc/ceph/ceph.conf \
+  --sizes 4K \
+  --objects 1000 \
+  --warmup-objects 1
+```
+
+### 8. Run the S3/RGW test
+
+Set the S3 credentials in the local environment using the variable names expected by the script (do not commit them), then run:
+
+```bash
+python3 benchmarks/ceph_crud_benchmark.py \
+  --interfaces s3 \
+  --s3-endpoint http://192.168.122.239:8080 \
+  --s3-bucket mayembe-ceph-crud-20261204 \
+  --s3-region us-east-1 \
+  --sizes 4K \
+  --objects 1000 \
+  --warmup-objects 1
+```
+
+### 9. Save and review the outputs
+
+For each run, the script prints a summary and writes CSV and JSON files to `ceph-benchmark-results/`. Keep those artifacts with the experiment records. Review the success counts before using any latency numbers. Record the run ID, workload, cluster health, CPU/load, and memory context alongside the results.
+
+## Failed RADOS trial and correction
+
+An earlier RADOS run (`20261204T004302Z-31608fba`) reported 0/1000 successful deletes because the script called the unsupported method `Ioctx.remove`. That run is excluded from the results table. The code was corrected to call `Ioctx.remove_object`; the objects created by the failed run were then identified from its CSV and removed with a scoped cleanup. The corrected RADOS run listed above had 1000/1000 successful deletes.
+
+## Limitations and next test
+
+These were serial 4 KiB workloads on a small lab cluster, run from a client laptop under high background CPU use. CephFS, librados, and S3/RGW expose different semantics and protocol stacks, so their numbers are informative for this setup but are not a universal apples-to-apples ranking. The current runs do not report server-side daemon CPU or memory. Repeat runs with lower client load and multiple trials would help establish variability. RBD/block storage has not yet been tested.
