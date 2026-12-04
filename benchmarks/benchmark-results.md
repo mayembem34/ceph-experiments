@@ -89,15 +89,15 @@ xychart-beta
     bar [0.768, 0.141]
 ```
 
-#### Average client resources across all three interface runs
+#### CephFS client resources
 
-The values below average the per-run resource summaries equally: the latest CephFS run, the corrected RADOS run, and the S3/RGW run. The three runs collected 255 resource snapshots in total, but these figures are averages of the three run-level summaries, not pooled snapshot-level statistics.
+This row reports the resource-monitor samples from the CephFS run only.
 
-| **Runs (snapshots collected)** | **System CPU avg / avg peak** | **Benchmark process CPU avg / avg peak** | **1-minute load avg / avg peak** | **Process RSS max (average of run maxima)** | **Available memory before / after (average)** |
+| **Samples** | **System CPU avg / max** | **Benchmark process CPU avg / max** | **1-minute load avg / max** | **Process RSS max** | **Available memory before / after** |
 | --- | --- | --- | --- | --- | --- |
-| 3 runs (255 snapshots) | 81.91% / 99.76% | 13.91% / 15.95% | 5.04 / 5.33 | 40.4 MiB | 10.54 / 10.65 GiB |
+| 70 | 85.55% / 99.57% | 5.62% / 6.57% | 5.44 / 5.68 | 24.5 MiB | 9.13 / 9.48 GiB |
 
-These are client-laptop measurements, not CPU or memory on Ceph daemon hosts.
+The CPU, load, and memory measurements are from the client laptop, not Ceph daemon hosts.
 
 ### RADOS
 
