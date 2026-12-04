@@ -25,11 +25,11 @@ Each valid run used 4 KiB payloads, one warm-up object, and 1,000 measured objec
 
 ## Results
 
-Results are grouped by interface below. All reported operation counts were 1,000 successful out of 1,000 attempts. The reported CephFS results are from the follow-up run with partial updates. RADOS and S3/RGW results are from their respective original runs and do not yet include partial updates.
+Results are grouped by interface below. All reported operation counts were 1,000 successful out of 1,000 attempts. The CephFS results below are from the run that measured both full overwrites and partial updates. RADOS and S3/RGW results are from their respective original runs and do not yet include partial updates.
 
 ### CephFS
 
-#### Partial-update follow-up
+#### CephFS results with partial updates
 
 **Run ID:** `20261204T095228Z-975f6b88` · **Elapsed:** 34.99 seconds · **Workload:** 4 KiB files, 1 KiB partial range, 1,000 measured objects, one warm-up, fsync enabled.
 
@@ -45,9 +45,37 @@ Results are grouped by interface below. All reported operation counts were 1,000
 
 Every operation succeeded and read-back verification passed. In this run the partial write mean was about 36% higher than the full overwrite mean. This is one run under high client CPU load, so treat the difference as preliminary.
 
+#### CephFS operation charts
+
+Labels: C = create, RC = read after create, U = full overwrite, RU = read after full overwrite, P = partial update, RP = read after partial update, D = delete.
+
 ```mermaid
 xychart-beta
-    title "CephFS follow-up update mean latency (ms)"
+    title "CephFS mean latency by operation (ms)"
+    x-axis ["C", "RC", "U", "RU", "P", "RP", "D"]
+    y-axis "Milliseconds" 0 --> 14
+    bar [11.902, 0.181, 5.088, 0.200, 6.932, 0.202, 10.015]
+```
+
+```mermaid
+xychart-beta
+    title "CephFS operations per second"
+    x-axis ["C", "RC", "U", "RU", "P", "RP", "D"]
+    y-axis "Operations per second" 0 --> 6000
+    bar [84.020, 5525.991, 196.524, 5012.423, 144.253, 4947.941, 99.847]
+```
+
+```mermaid
+xychart-beta
+    title "CephFS payload throughput (MiB/s)"
+    x-axis ["C", "RC", "U", "RU", "P", "RP", "D"]
+    y-axis "MiB per second" 0 --> 22
+    bar [0.328, 21.586, 0.768, 19.580, 0.141, 19.328, 0]
+```
+
+```mermaid
+xychart-beta
+    title "CephFS update mean latency (ms)"
     x-axis ["Full overwrite", "1 KiB partial"]
     y-axis "Milliseconds" 0 --> 8
     bar [5.088, 6.932]
@@ -55,19 +83,19 @@ xychart-beta
 
 ```mermaid
 xychart-beta
-    title "CephFS follow-up update throughput (MiB/s)"
+    title "CephFS update throughput (MiB/s)"
     x-axis ["Full overwrite", "1 KiB partial"]
     y-axis "MiB per second" 0 --> 1
     bar [0.768, 0.141]
 ```
 
-#### Partial-update follow-up client resources
+#### CephFS client resources
 
 | Samples | System CPU avg / max | Benchmark process CPU avg / max | 1-minute load avg / max | Process RSS max | Available memory before / after |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 70 | 85.55% / 99.57% | 5.62% / 6.57% | 5.44 / 5.68 | 24.5 MiB | 9.13 / 9.48 GiB |
 
-The laptop's system CPU was heavily used during both CephFS runs. This system-wide metric includes background processes; the benchmark-process CPU figure is specific to the script.
+The laptop's system CPU was heavily used during this CephFS run. This system-wide metric includes background processes; the benchmark-process CPU figure is specific to the script.
 
 ### RADOS
 
@@ -167,7 +195,7 @@ The S3/RGW run included HTTP API work and had higher benchmark-process CPU than 
 
 ## What the results tell us
 
-- **CephFS:** In the follow-up run, the 1 KiB partial write took longer on average than its 4 KiB full overwrite. This is a single run under high system load, so treat the difference as preliminary. The read latencies may include client-side caching.
+- **CephFS:** In this run, the 1 KiB partial write took longer on average than its 4 KiB full overwrite. This is a single run under high system load, so treat the difference as preliminary. The read latencies may include client-side caching.
 - **RADOS:** The native object interface completed its operations successfully and had lower mean write/delete latency than the S3/RGW run in this setup. These results don't include partial updates yet.
 - **S3/RGW:** Operations include the HTTP/RGW path. Full overwrite and read latencies were higher than the native RADOS run in this setup; S3/RGW partial updates have not yet been tested.
 
