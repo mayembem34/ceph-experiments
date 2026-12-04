@@ -1,6 +1,5 @@
 # Ceph Interface Benchmark Results
 
-**Experiment date:** 4 December 2026  
 **Repository benchmark tool:** [`benchmarks/ceph_crud_benchmark.py`](./ceph_crud_benchmark.py)  
 **Run style:** Serial, bounded baseline  
 **Status:** CephFS, RADOS, and S3/RGW tested. RBD/block storage has not yet been tested.
