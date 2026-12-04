@@ -105,6 +105,20 @@ The native librados test also completed all 1,000 operations successfully after 
 
 The S3/RGW test completed all operations successfully through the HTTP S3-compatible endpoint. Reads and writes had higher latency than the native RADOS run, with overwrite the slowest operation. This is expected to include the RGW and HTTP/API path in addition to object storage work. The benchmark process CPU was also higher during this run, and the laptop's system CPU was busy, so the numbers should be repeated under lower and more consistent client load before drawing strong conclusions.
 
+## How update was implemented
+
+The benchmark measures an **overwrite** as its update operation. It first creates an object/file with an original 4 KiB payload, then writes a different 4 KiB payload to the same name/key. It subsequently reads the item and checks that the new payload is present. This represents replacing the whole stored value; it does not measure a partial or byte-range update.
+
+The interfaces expose different APIs, so the overwrite is implemented in each interface's normal way:
+
+| Interface | Update action used by the benchmark | What it means |
+| --- | --- | --- |
+| CephFS | Opens the existing file with `r+b`, seeks to byte 0, writes the replacement payload, truncates to the new length, flushes, and calls `fsync` when enabled. | Replaces the file contents in place through ordinary filesystem calls. |
+| RADOS | Calls `Ioctx.write_full(key, updated_payload)` on the existing object name. | Replaces the entire object value with the supplied payload. |
+| S3/RGW | Calls `PutObject` for the same bucket and key with the replacement payload. The test bucket was unversioned. | Stores the new value at the same S3 key, replacing its current contents. |
+
+The operation is timed as a whole API/syscall action. Read-back and payload comparison happen afterward and are not included in the update latency. Thus, the results compare full-value overwrite paths, not a standardized partial-update primitive shared across all three interfaces.
+
 ## Step-by-step experiment process
 
 ### 1. Confirm cluster health and daemons
