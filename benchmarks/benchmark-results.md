@@ -119,6 +119,20 @@ The interfaces expose different APIs, so the overwrite is implemented in each in
 
 The operation is timed as a whole API/syscall action. Read-back and payload comparison happen afterward and are not included in the update latency. Thus, the results compare full-value overwrite paths, not a standardized partial-update primitive shared across all three interfaces.
 
+## Partial-update measurement added
+
+The benchmark script now performs an additional partial update immediately after the full overwrite and its read-back verification. The default patch is one quarter of each object (at least one byte), placed around the middle of the object. For the 4 KiB runs in this report, that means a 1 KiB patch. A second read-back verifies that the patched range changed as expected and all bytes outside the range remained as they were after the full overwrite.
+
+| Interface | Partial-update implementation | What the reported cost includes |
+| --- | --- | --- |
+| CephFS | Seek to the patch offset in the existing file and write only the patch bytes; flush and fsync when enabled. | The offset write syscall path and configured fsync. |
+| RADOS | Write only the patch bytes to the existing object at the selected offset. | The native librados range write. |
+| S3/RGW | GET the full object, replace the selected range client-side, then PUT the full object to the same key. | Both HTTP requests and transfer of the full object in and out. This is a read-modify-write emulation, not an in-place S3 partial write. |
+
+The operation is recorded as `update_partial`; its verification is recorded separately as `read_after_partial_update`. For MiB/s accounting, CephFS and RADOS count the patch bytes, while S3/RGW counts the full object body received plus the full object body sent. This makes the S3/RGW figure reflect its extra data movement. Latency includes the entire update action, including GET plus PUT for S3/RGW, while read-back verification is outside the update timing.
+
+**Partial-update result status:** The results and charts above are from the earlier runs, which measured full overwrites only. The partial-update measurements have not yet been run; run the updated script with the same per-interface commands below to collect them. The updated CSV/JSON will include `update_partial` and `read_after_partial_update` rows.
+
 ## Step-by-step experiment process
 
 ### 1. Confirm cluster health and daemons
