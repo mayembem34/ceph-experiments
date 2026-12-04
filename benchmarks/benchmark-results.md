@@ -238,6 +238,37 @@ The comparisons below use the interface results reported above: CephFS run `2026
 
 **Delete.** RADOS led at 4.753 ms mean latency, about 53% lower than CephFS and 63% lower than S3/RGW. Its rate of 210.398 ops/s was approximately 2.11 times CephFS and 2.71 times S3/RGW. Delete carries no payload, so ops/s and latency are useful comparisons; the reported zero MiB/s does not indicate poor delete performance.
 
+### Comparison of resource usage
+
+These measurements cover the benchmark client across each entire run. They are not broken down by operation and do not measure remote OSD, MDS, or RGW daemon resources. Bold values identify the lowest observed CPU, load, or process memory figure; they do not establish total system efficiency.
+
+| Resource metric | CephFS | RADOS | S3/RGW | Lowest observed |
+| --- | ---: | ---: | ---: | --- |
+| Benchmark process CPU, average | **5.62%** | 8.86% | 28.37% | **CephFS** |
+| Benchmark process CPU, maximum | **6.57%** | 10.22% | 31.89% | **CephFS** |
+| Benchmark process RSS, maximum | **24.5 MiB** | 44.6 MiB | 53.4 MiB | **CephFS** |
+| Whole-client CPU, average | 85.55% | **79.06%** | 79.36% | **RADOS run** |
+| Whole-client CPU, maximum | 99.57% | **93.16%** | 99.70% | **RADOS run** |
+| One-minute system load, average | 5.44 | 7.05 | **3.65** | **S3/RGW run** |
+| One-minute system load, maximum | 5.68 | 7.57 | **4.08** | **S3/RGW run** |
+
+| Run context | CephFS | RADOS | S3/RGW |
+| --- | ---: | ---: | ---: |
+| Resource samples | 70 | 56 | 139 |
+| Elapsed time | 34.99 s | 27.82 s | 69.34 s |
+| Available client memory, before → after | 9.13 → 9.48 GiB | 8.95 → 9.01 GiB | 10.63 → 10.57 GiB |
+| Change in available memory | +0.35 GiB | +0.06 GiB | −0.06 GiB |
+
+**Benchmark process CPU.** CephFS had the lowest average and peak process CPU. RADOS averaged about 1.58 times the CephFS value, while S3/RGW averaged about 5.05 times CephFS and 3.20 times RADOS. S3/RGW therefore had the highest measured client-process CPU demand as well as slower corresponding operations in these runs. HTTP request processing and the S3 client stack are possible contributors, but the measurements do not isolate their cost. CephFS kernel client work may also occur outside the benchmark process accounting, so low process CPU alone does not establish the lowest total CPU cost.
+
+**Process memory.** CephFS also had the lowest peak resident memory at 24.5 MiB, compared with 44.6 MiB for RADOS and 53.4 MiB for S3/RGW. RADOS used about 1.82 times the CephFS peak RSS, and S3/RGW about 2.18 times. These figures describe the benchmark process, including its client libraries and recorded results; they exclude kernel caches and remote Ceph services.
+
+**Whole-client CPU and load.** The RADOS run had the lowest average whole-client CPU (79.06%) and peak CPU (93.16%). Its average CPU was only 0.30 percentage points below the S3/RGW run, so that small difference should not be treated as a demonstrated interface advantage. S3/RGW had the lowest one-minute load average, while RADOS had the highest. Load averages include runnable and uninterruptible tasks and retain activity from before the sampling interval; they are not CPU percentages. These separate runs experienced different background activity, and the measurements cannot assign whole-client CPU or load differences to the interface alone.
+
+**Available memory and duration.** Available system memory increased during CephFS and RADOS and decreased by about 0.06 GiB during S3/RGW. These changes include background allocation and cache activity and cannot be interpreted as benchmark allocation or a memory leak. RADOS completed its run fastest, followed by CephFS and S3/RGW, but the S3/RGW run measured five operations per object while the other two measured seven. Elapsed times and unequal sample counts therefore provide context rather than a normalized resource ranking.
+
+CephFS had the smallest observed benchmark-process CPU and memory footprint; RADOS combined a larger process footprint with the strongest mutation performance; S3/RGW had the largest process footprint in the reported runs. There is no supported ranking of total cluster resource efficiency or resource cost for individual operations. Establishing those would require operation-level sampling, comparable workloads, a background baseline, and resource measurements on the Ceph daemon hosts.
+
 ### Tail latency, throughput, and interpretation
 
 The best interface depends on the metric. CephFS had lower full-overwrite p95 latency than RADOS (8.293 versus 9.595 ms), although RADOS led on mean, p50, and p99. Thus, RADOS did not win every overwrite metric. For the other reported operations, the mean-latency winner also had the lowest p95 and p99 among the measured interfaces.
