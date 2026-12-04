@@ -179,7 +179,7 @@ class RadosBackend(Backend):
         self.ioctx.write_full(key, data)
 
     def delete(self, key: str) -> None:
-        self.ioctx.remove(key)
+        self.ioctx.remove_object(key)
 
     def is_absent(self, key: str) -> bool:
         try:
@@ -190,7 +190,7 @@ class RadosBackend(Backend):
 
     def cleanup(self, key: str) -> None:
         try:
-            self.ioctx.remove(key)
+            self.ioctx.remove_object(key)
         except self.rados_module.ObjectNotFound:
             pass
         except Exception:
