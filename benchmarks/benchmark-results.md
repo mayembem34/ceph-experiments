@@ -89,13 +89,15 @@ xychart-beta
     bar [0.768, 0.141]
 ```
 
-#### CephFS client resources
+#### Average client resources across all three interface runs
 
-| Samples | System CPU avg / max | Benchmark process CPU avg / max | 1-minute load avg / max | Process RSS max | Available memory before / after |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 70 | 85.55% / 99.57% | 5.62% / 6.57% | 5.44 / 5.68 | 24.5 MiB | 9.13 / 9.48 GiB |
+The values below average the per-run resource summaries equally: the latest CephFS run, the corrected RADOS run, and the S3/RGW run. The three runs collected 255 resource snapshots in total, but these figures are averages of the three run-level summaries, not pooled snapshot-level statistics.
 
-The laptop's system CPU was heavily used during this CephFS run. This system-wide metric includes background processes; the benchmark-process CPU figure is specific to the script.
+| **Runs (snapshots collected)** | **System CPU avg / avg peak** | **Benchmark process CPU avg / avg peak** | **1-minute load avg / avg peak** | **Process RSS max (average of run maxima)** | **Available memory before / after (average)** |
+| --- | --- | --- | --- | --- | --- |
+| 3 runs (255 snapshots) | 81.91% / 99.76% | 13.91% / 15.95% | 5.04 / 5.33 | 40.4 MiB | 10.54 / 10.65 GiB |
+
+These are client-laptop measurements, not CPU or memory on Ceph daemon hosts.
 
 ### RADOS
 
@@ -207,24 +209,6 @@ These averages use the **current CephFS run with partial updates**, the correcte
 | Partial update | 6.932 | 5.971 | 11.276 | 23.856 | 144.253 | 0.141 |
 
 Partial update is currently measured only for CephFS, so its row is not a three-interface average. The p50/p95/p99 columns are arithmetic averages of interface-level percentiles, not percentiles calculated from pooled samples. Treat the cross-interface values as descriptive summaries because the interfaces use different clients and protocols.
-
-#### Average client resource use across the three runs
-
-Each value below is an equally weighted arithmetic average of the per-run resource summaries. “Average peak” means the average of each run's sampled maximum; it is not one combined peak.
-
-| Client resource metric | Average across runs |
-| --- | ---: |
-| System CPU average | 81.91% |
-| System CPU average of run maxima | 99.76% |
-| Benchmark process CPU average | 13.91% |
-| Benchmark process CPU average of run maxima | 15.95% |
-| 1-minute load average | 5.04 |
-| 1-minute load average of run maxima | 5.33 |
-| Benchmark process maximum RSS (average of run maxima) | 40.4 MiB |
-| Available memory before runs (average) | 10.54 GiB |
-| Available memory after runs (average) | 10.65 GiB |
-
-These figures summarize the client laptop only, not CPU or memory on Ceph daemon hosts. The resource averages are not duration-weighted; each interface run contributes equally.
 
 ## What the results tell us
 
