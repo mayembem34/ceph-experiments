@@ -87,6 +87,9 @@ class Backend:
     def update(self, key: str, data: bytes) -> None:
         raise NotImplementedError
 
+    def partial_update(self, key: str, data: bytes, offset: int) -> None:
+        raise NotImplementedError
+
     def delete(self, key: str) -> None:
         raise NotImplementedError
 
@@ -128,6 +131,14 @@ class CephFSBackend(Backend):
             stream.seek(0)
             stream.write(data)
             stream.truncate()
+            stream.flush()
+            if self.fsync:
+                os.fsync(stream.fileno())
+
+    def partial_update(self, key: str, data: bytes, offset: int) -> None:
+        with self._path(key).open("r+b") as stream:
+            stream.seek(offset)
+            stream.write(data)
             stream.flush()
             if self.fsync:
                 os.fsync(stream.fileno())
@@ -177,6 +188,9 @@ class RadosBackend(Backend):
 
     def update(self, key: str, data: bytes) -> None:
         self.ioctx.write_full(key, data)
+
+    def partial_update(self, key: str, data: bytes, offset: int) -> None:
+        self.ioctx.write(key, data, offset=offset)
 
     def delete(self, key: str) -> None:
         self.ioctx.remove_object(key)
@@ -231,6 +245,15 @@ class S3Backend(Backend):
 
     def update(self, key: str, data: bytes) -> None:
         self.client.put_object(Bucket=self.bucket, Key=key, Body=data)
+
+    def partial_update(self, key: str, data: bytes, offset: int) -> None:
+        # S3 has no arbitrary in-place byte-range write. Emulate the logical
+        # range update by downloading, patching, and replacing the whole object.
+        current = self.read(key, 0)
+        if offset < 0 or offset + len(data) > len(current):
+            raise ValueError("partial update range is outside the object")
+        updated = current[:offset] + data + current[offset + len(data):]
+        self.client.put_object(Bucket=self.bucket, Key=key, Body=updated)
 
     def delete(self, key: str) -> None:
         self.client.delete_object(Bucket=self.bucket, Key=key)
@@ -400,19 +423,39 @@ def run_cycle(backend: Backend, interface: str, size: int, key: str,
               rows: list[dict[str, Any]] | None) -> None:
     original = payload_for(key, 1, size)
     updated = payload_for(key, 2, size)
+    partial_length = max(1, size // 4)
+    partial_offset = (size - partial_length) // 2
+    partial_data = payload_for(key, 3, partial_length)
+    partial_expected = (
+        updated[:partial_offset]
+        + partial_data
+        + updated[partial_offset + partial_length:]
+    )
+    # Native range writes transfer only the patch. S3 emulates the same logical
+    # patch with GET + PUT, so its payload count includes both full-object bodies.
+    partial_transfer_bytes = 2 * size if interface == "s3" else partial_length
     operations: list[tuple[str, int, Callable[[], Any]]] = [
         ("create", size, lambda: backend.create(key, original)),
         ("read_after_create", size, lambda: backend.read(key, size)),
         ("update_overwrite", size, lambda: backend.update(key, updated)),
         ("read_after_update", size, lambda: backend.read(key, size)),
+        ("update_partial", partial_transfer_bytes,
+         lambda: backend.partial_update(key, partial_data, partial_offset)),
+        ("read_after_partial_update", size, lambda: backend.read(key, size)),
         ("delete", 0, lambda: backend.delete(key)),
     ]
     try:
         for operation, transfer_bytes, action in operations:
             row, value = time_op(interface, size, key, operation, transfer_bytes, action)
             verified: bool | None = None
-            if row["success"] and operation in {"read_after_create", "read_after_update"}:
-                expected = original if operation == "read_after_create" else updated
+            if row["success"] and operation in {
+                "read_after_create", "read_after_update", "read_after_partial_update"
+            }:
+                expected = {
+                    "read_after_create": original,
+                    "read_after_update": updated,
+                    "read_after_partial_update": partial_expected,
+                }[operation]
                 verified = value == expected
                 if not verified:
                     row["success"] = False
