@@ -131,7 +131,54 @@ The benchmark script now performs an additional partial update immediately after
 
 The operation is recorded as `update_partial`; its verification is recorded separately as `read_after_partial_update`. For MiB/s accounting, CephFS and RADOS count the patch bytes, while S3/RGW counts the full object body received plus the full object body sent. This makes the S3/RGW figure reflect its extra data movement. Latency includes the entire update action, including GET plus PUT for S3/RGW, while read-back verification is outside the update timing.
 
-**Partial-update result status:** The results and charts above are from the earlier runs, which measured full overwrites only. The partial-update measurements have not yet been run; run the updated script with the same per-interface commands below to collect them. The updated CSV/JSON will include `update_partial` and `read_after_partial_update` rows.
+**Partial-update result status:** The CephFS follow-up run below includes partial-update measurements. RADOS and S3/RGW have not yet been rerun with the updated script. The original cross-interface table and charts above remain the earlier full-overwrite baseline; the follow-up is reported separately so results from different runs are not mixed.
+
+### CephFS partial-update follow-up
+
+**Run ID:** `20261204T095228Z-975f6b88`  
+**Workload:** 4 KiB objects, 1,000 measured objects, one warm-up object, serial execution, CephFS fsync enabled.  
+**Elapsed:** 34.99 seconds.  
+**Validation:** 1,000/1,000 successes for every operation; all read-back checks passed and all deletes were verified.
+
+| Operation | Mean (ms) | p50 (ms) | p95 (ms) | p99 (ms) | ops/s | MiB/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Create | 11.902 | 10.228 | 19.548 | 32.188 | 84.020 | 0.328 |
+| Read after create | 0.181 | 0.172 | 0.230 | 0.430 | 5525.991 | 21.586 |
+| Full overwrite | 5.088 | 4.288 | 8.293 | 19.283 | 196.524 | 0.768 |
+| Read after full overwrite | 0.200 | 0.174 | 0.261 | 0.576 | 5012.423 | 19.580 |
+| Partial update (1 KiB range) | 6.932 | 5.971 | 11.276 | 23.856 | 144.253 | 0.141 |
+| Read after partial update | 0.202 | 0.180 | 0.310 | 0.648 | 4947.941 | 19.328 |
+| Delete | 10.015 | 8.746 | 16.050 | 28.219 | 99.847 | 0.000 |
+
+In this run, the 1 KiB partial write took a mean of 6.932 ms, about 36% longer than the 4 KiB full overwrite (5.088 ms). The partial update sends fewer logical bytes, but it still has to open the existing file and perform the write at an offset; the MiB/s figure reflects the 1 KiB patch size. This is one run under a heavily loaded client, so it is an initial observation rather than a definitive performance difference.
+
+#### Update latency comparison in this follow-up run
+
+```mermaid
+xychart-beta
+    title "CephFS update mean latency (ms)"
+    x-axis ["Full overwrite", "1 KiB partial update"]
+    y-axis "Milliseconds" 0 --> 8
+    bar [5.088, 6.932]
+```
+
+#### Update throughput comparison in this follow-up run
+
+```mermaid
+xychart-beta
+    title "CephFS update throughput"
+    x-axis ["Full overwrite", "1 KiB partial update"]
+    y-axis "MiB per second" 0 --> 1
+    bar [0.768, 0.141]
+```
+
+Client resource samples were taken every 0.5 seconds on the laptop, not on the Ceph daemons:
+
+| Samples | System CPU avg / max | Benchmark process CPU avg / max | 1-minute load avg / max | Process RSS max | Available memory before / after |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 70 | 85.55% / 99.57% | 5.62% / 6.57% | 5.44 / 5.68 | 24.5 MiB | 9.13 / 9.48 GiB |
+
+System CPU remained very high during the run, while the benchmark process itself averaged 5.62%. Background activity on the client may therefore have influenced operation latency.
 
 ## Step-by-step experiment process
 
