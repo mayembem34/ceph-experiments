@@ -214,11 +214,55 @@ These arithmetic averages use the current CephFS and RADOS partial-update runs p
 
 Partial-update rows average only CephFS and RADOS because S3/RGW has not yet been rerun with partial updates. Percentile columns are arithmetic averages of interface-level percentiles, not percentiles calculated from pooled samples. Treat all cross-interface values as descriptive summaries because the interfaces use different clients and protocols.
 
-## What the results tell us
+## Discussion
 
-- **CephFS:** In this run, the 1 KiB partial write took longer on average than its 4 KiB full overwrite. This is a single run under high system load, so treat the difference as preliminary. The read latencies may include client-side caching.
-- **RADOS:** The native object interface completed all operations successfully. Its partial update was slightly faster on average than its full overwrite in this run; S3/RGW partial updates have not yet been measured.
-- **S3/RGW:** Operations include the HTTP/RGW path. Full overwrite and read latencies were higher than the native RADOS run in this setup; S3/RGW partial updates have not yet been tested.
+The comparisons below use the interface results reported above: CephFS run `20261204T095228Z-975f6b88`, RADOS run `20261204T102105Z-c14d247c`, and S3/RGW run `20261204T091600Z-fd0b041d`. Each measured operation had 1,000 successful attempts. Lower latency is better; higher ops/s is better. The ops/s values are the reported aggregate operation rates, not reciprocals of median latency.
+
+### Comparison of corresponding operations
+
+| Operation | CephFS mean / p50 (ms) | RADOS mean / p50 (ms) | S3/RGW mean / p50 (ms) | Best mean and p50 latency |
+| --- | ---: | ---: | ---: | --- |
+| Create | 11.902 / 10.228 | **5.219 / 4.271** | 13.334 / 12.039 | **RADOS** |
+| Read after create | **0.181 / 0.172** | 0.790 / 0.633 | 7.042 / 6.441 | **CephFS** |
+| Full overwrite | 5.088 / 4.288 | **5.001 / 4.097** | 18.188 / 16.330 | **RADOS** |
+| Read after full overwrite | **0.200 / 0.174** | 0.793 / 0.636 | 7.048 / 6.461 | **CephFS** |
+| Partial update (1 KiB range) | 6.932 / 5.971 | **4.863 / 3.996** | Not measured in the reported run | **RADOS**, among measured interfaces |
+| Read after partial update | **0.202 / 0.180** | 0.813 / 0.633 | Not measured in the reported run | **CephFS**, among measured interfaces |
+| Delete | 10.015 / 8.746 | **4.753 / 3.835** | 12.895 / 11.597 | **RADOS** |
+
+| Operation | CephFS ops/s | RADOS ops/s | S3/RGW ops/s | Highest reported operation rate |
+| --- | ---: | ---: | ---: | --- |
+| Create | 84.020 | **191.590** | 74.996 | **RADOS** |
+| Read after create | **5525.991** | 1265.325 | 141.999 | **CephFS** |
+| Full overwrite | 196.524 | **199.965** | 54.982 | **RADOS** |
+| Read after full overwrite | **5012.423** | 1261.801 | 141.882 | **CephFS** |
+| Partial update (1 KiB range) | 144.253 | **205.619** | Not measured in the reported run | **RADOS**, among measured interfaces |
+| Read after partial update | **4947.941** | 1230.318 | Not measured in the reported run | **CephFS**, among measured interfaces |
+| Delete | 99.847 | **210.398** | 77.547 | **RADOS** |
+
+**Create.** RADOS had the lowest mean latency at 5.219 ms, about 56% lower than CephFS and 61% lower than S3/RGW. Its reported rate of 191.590 ops/s was approximately 2.28 times CephFS and 2.55 times S3/RGW. CephFS ranked second on mean and median latency, followed by S3/RGW.
+
+**Read after create.** CephFS had the lowest mean latency at 0.181 ms, compared with 0.790 ms for RADOS and 7.042 ms for S3/RGW. Its reported rate was about 4.37 times RADOS and 38.92 times S3/RGW. These reads immediately follow writes, so CephFS client caching may contribute to the result; this does not establish cold-read storage performance.
+
+**Full overwrite.** RADOS had the best mean latency and aggregate rate, but its advantage over CephFS was small: 5.001 versus 5.088 ms, a reduction of about 1.7%. S3/RGW took 18.188 ms on average, about 3.64 times the RADOS latency. The small RADOS–CephFS mean difference needs repeated trials before treating it as a stable advantage.
+
+**Read after full overwrite.** CephFS again led with a mean latency of 0.200 ms, followed by RADOS at 0.793 ms and S3/RGW at 7.048 ms. Its reported operation rate was about 3.97 times RADOS and 35.33 times S3/RGW. As with read after create, this is an immediate verification read and may benefit from caching.
+
+**Partial update.** Among the two interfaces measured in the report, RADOS led with a mean latency of 4.863 ms versus 6.932 ms for CephFS, approximately 30% lower. Its rate was about 1.43 times CephFS. Within each interface, the 1 KiB partial update was about 2.8% faster than full overwrite for RADOS but about 36% slower for CephFS on mean latency. This single run does not explain the cause. The reported S3/RGW run has no partial-update result, so a three-interface ranking is unavailable. Its implemented GET–modify–PUT sequence also has different transfer costs from a native range write.
+
+**Read after partial update.** CephFS led the measured interfaces at 0.202 ms mean latency versus 0.813 ms for RADOS, with about 4.02 times the reported operation rate. This verifies the complete 4 KiB value after a 1 KiB range change. S3/RGW was not measured for this operation in the reported run.
+
+**Delete.** RADOS led at 4.753 ms mean latency, about 53% lower than CephFS and 63% lower than S3/RGW. Its rate of 210.398 ops/s was approximately 2.11 times CephFS and 2.71 times S3/RGW. Delete carries no payload, so ops/s and latency are useful comparisons; the reported zero MiB/s does not indicate poor delete performance.
+
+### Tail latency, throughput, and interpretation
+
+The best interface depends on the metric. CephFS had lower full-overwrite p95 latency than RADOS (8.293 versus 9.595 ms), although RADOS led on mean, p50, and p99. Thus, RADOS did not win every overwrite metric. For the other reported operations, the mean-latency winner also had the lowest p95 and p99 among the measured interfaces.
+
+For operations with the same payload accounting, the highest reported MiB/s followed the ops/s winners: RADOS for create, full overwrite, and the measured partial writes; CephFS for the reads. Partial-update throughput must be interpreted using transferred bytes: CephFS and RADOS count a 1 KiB patch, while the S3/RGW implementation counts full-object GET and PUT bodies. Those transfer rates cannot be treated as equal amounts of useful changed data.
+
+RADOS therefore had the best observed mean, median, and aggregate rate for mutations, while CephFS led the immediate reads. S3/RGW had higher mean latency and lower operation rates for every corresponding operation measured in its reported run. The HTTP/RGW path is a plausible contributor, but these measurements do not isolate protocol overhead from client, cache, load, or server effects.
+
+These are descriptive comparisons from separate serial runs with different client paths and high background CPU use. Client resource measurements do not establish server-side efficiency. Repeated trials under controlled load, including explicit cache conditions and an S3/RGW partial-update run, are needed to assess variability and complete the comparison.
 
 ## How update was implemented
 
