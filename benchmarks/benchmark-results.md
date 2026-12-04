@@ -193,6 +193,23 @@ xychart-beta
 
 The S3/RGW run included HTTP API work and had higher benchmark-process CPU than the other interface runs. Partial-update measurements have not yet been collected for S3/RGW.
 
+### Cross-interface arithmetic averages
+
+These averages use the **current CephFS run with partial updates**, the corrected RADOS run, and the S3/RGW run. Each run had 1,000 successful samples per operation, so the interface-level summaries are weighted equally. The earlier CephFS baseline and failed RADOS delete attempt are excluded.
+
+| Operation | Mean latency (ms) | Average p50 (ms) | Average p95 (ms) | Average p99 (ms) | Average ops/s | Average MiB/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Create | 10.228 | 8.852 | 16.972 | 29.704 | 114.182 | 0.446 |
+| Read after create | 2.689 | 2.396 | 4.117 | 7.188 | 2283.745 | 8.921 |
+| Full overwrite | 9.525 | 8.214 | 15.752 | 28.452 | 146.733 | 0.573 |
+| Read after full overwrite | 2.677 | 2.406 | 3.946 | 7.420 | 2143.678 | 8.374 |
+| Delete | 9.228 | 8.020 | 14.799 | 25.978 | 128.953 | 0.000 |
+| Partial update | 6.932 | 5.971 | 11.276 | 23.856 | 144.253 | 0.141 |
+
+Partial update is currently measured only for CephFS, so its row is not a three-interface average. The p50/p95/p99 columns are arithmetic averages of interface-level percentiles, not percentiles calculated from pooled samples. Treat the cross-interface values as descriptive summaries because the interfaces use different clients and protocols.
+
+The equally weighted averages of the three runs' client resource summaries are **81.91% system CPU**, **13.91% benchmark-process CPU**, **5.04 one-minute load average**, and **40.4 MiB maximum process RSS**. These are averages of per-run values, not duration-weighted averages. They describe the client laptop, not Ceph daemon hosts.
+
 ## What the results tell us
 
 - **CephFS:** In this run, the 1 KiB partial write took longer on average than its 4 KiB full overwrite. This is a single run under high system load, so treat the difference as preliminary. The read latencies may include client-side caching.
