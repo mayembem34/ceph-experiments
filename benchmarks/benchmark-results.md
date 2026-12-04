@@ -25,57 +25,9 @@ Each valid run used 4 KiB payloads, one warm-up object, and 1,000 measured objec
 
 ## Results
 
-Results are grouped by interface below. All reported operation counts were 1,000 successful out of 1,000 attempts. The original interface runs used 4 KiB objects and one warm-up object. CephFS also has a later run that added a 1 KiB partial update; it is shown separately because it was a different run. RADOS and S3/RGW partial updates remain unmeasured.
+Results are grouped by interface below. All reported operation counts were 1,000 successful out of 1,000 attempts. The reported CephFS results are from the follow-up run with partial updates. RADOS and S3/RGW results are from their respective original runs and do not yet include partial updates.
 
 ### CephFS
-
-#### Baseline run
-
-**Run ID:** `20261204T002008Z-35c8158d` · **Elapsed:** 27.77 seconds · **Mount:** `/mnt/ceph-benchmark`
-
-| Operation | Mean (ms) | p50 (ms) | p95 (ms) | p99 (ms) | ops/s | MiB/s |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Create | 12.076 | 10.438 | 21.807 | 35.862 | 82.810 | 0.323 |
-| Read after create | 0.165 | 0.148 | 0.243 | 0.480 | 6078.487 | 23.744 |
-| Full overwrite | 5.099 | 4.032 | 9.521 | 16.762 | 196.102 | 0.766 |
-| Read after full overwrite | 0.167 | 0.150 | 0.300 | 0.574 | 5986.544 | 23.385 |
-| Delete | 9.913 | 8.510 | 18.459 | 28.663 | 100.873 | 0.000 |
-
-#### Baseline charts
-
-Operation labels: C = create, RC = read after create, U = full overwrite, RU = read after overwrite, D = delete.
-
-```mermaid
-xychart-beta
-    title "CephFS baseline mean latency (ms)"
-    x-axis ["C", "RC", "U", "RU", "D"]
-    y-axis "Milliseconds" 0 --> 15
-    bar [12.076, 0.165, 5.099, 0.167, 9.913]
-```
-
-```mermaid
-xychart-beta
-    title "CephFS baseline operations per second"
-    x-axis ["C", "RC", "U", "RU", "D"]
-    y-axis "Operations per second" 0 --> 6500
-    bar [82.810, 6078.487, 196.102, 5986.544, 100.873]
-```
-
-```mermaid
-xychart-beta
-    title "CephFS baseline payload throughput (MiB/s)"
-    x-axis ["C", "RC", "U", "RU", "D"]
-    y-axis "MiB per second" 0 --> 25
-    bar [0.323, 23.744, 0.766, 23.385, 0]
-```
-
-#### Baseline client resources
-
-Client-side samples were taken every 0.5 seconds. These do not measure CPU or memory on Ceph daemons.
-
-| Samples | System CPU avg / max | Benchmark process CPU avg / max | 1-minute load avg / max | Process RSS max | Available memory before / after |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 56 | 80.94% / 94.72% | 4.85% / 6.18% | 6.58 / 6.86 | 23.3 MiB | 11.71 / 11.68 GiB |
 
 #### Partial-update follow-up
 
@@ -215,7 +167,7 @@ The S3/RGW run included HTTP API work and had higher benchmark-process CPU than 
 
 ## What the results tell us
 
-- **CephFS:** The baseline run's read latencies were very low, which may include client-side caching. The follow-up's 1 KiB partial write took longer on average than its 4 KiB full overwrite, but this is a single run under high system load.
+- **CephFS:** In the follow-up run, the 1 KiB partial write took longer on average than its 4 KiB full overwrite. This is a single run under high system load, so treat the difference as preliminary. The read latencies may include client-side caching.
 - **RADOS:** The native object interface completed its operations successfully and had lower mean write/delete latency than the S3/RGW run in this setup. These results don't include partial updates yet.
 - **S3/RGW:** Operations include the HTTP/RGW path. Full overwrite and read latencies were higher than the native RADOS run in this setup; S3/RGW partial updates have not yet been tested.
 
