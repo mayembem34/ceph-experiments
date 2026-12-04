@@ -25,120 +25,61 @@ Each valid run used 4 KiB payloads, one warm-up object, and 1,000 measured objec
 
 ## Results
 
-All latencies are in milliseconds. Throughput is shown as operations per second and MiB per second.
-
-| Interface | Operation | Successful | Mean | p50 | p95 | p99 | ops/s | MiB/s |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| CephFS | Create | 1000/1000 | 12.076 | 10.438 | 21.807 | 35.862 | 82.810 | 0.323 |
-| CephFS | Read after create | 1000/1000 | 0.165 | 0.148 | 0.243 | 0.480 | 6078.487 | 23.744 |
-| CephFS | Update overwrite | 1000/1000 | 5.099 | 4.032 | 9.521 | 16.762 | 196.102 | 0.766 |
-| CephFS | Read after update | 1000/1000 | 0.167 | 0.150 | 0.300 | 0.574 | 5986.544 | 23.385 |
-| CephFS | Delete | 1000/1000 | 9.913 | 8.510 | 18.459 | 28.663 | 100.873 | 0.000 |
-| RADOS | Create | 1000/1000 | 5.449 | 4.289 | 12.043 | 21.441 | 183.530 | 0.717 |
-| RADOS | Read after create | 1000/1000 | 0.845 | 0.575 | 2.019 | 4.624 | 1183.245 | 4.622 |
-| RADOS | Update overwrite | 1000/1000 | 5.300 | 4.023 | 10.751 | 21.235 | 188.692 | 0.737 |
-| RADOS | Read after update | 1000/1000 | 0.783 | 0.583 | 1.594 | 3.627 | 1276.729 | 4.987 |
-| RADOS | Delete | 1000/1000 | 4.774 | 3.717 | 9.734 | 14.820 | 209.466 | 0.000 |
-| S3/RGW | Create | 1000/1000 | 13.334 | 12.039 | 19.326 | 35.484 | 74.996 | 0.293 |
-| S3/RGW | Read after create | 1000/1000 | 7.042 | 6.441 | 10.102 | 16.511 | 141.999 | 0.555 |
-| S3/RGW | Update overwrite | 1000/1000 | 18.188 | 16.330 | 28.213 | 44.839 | 54.982 | 0.215 |
-| S3/RGW | Read after update | 1000/1000 | 7.048 | 6.461 | 9.982 | 18.058 | 141.882 | 0.554 |
-| S3/RGW | Delete | 1000/1000 | 12.895 | 11.597 | 18.614 | 34.896 | 77.547 | 0.000 |
-
-### Bar charts
-
-The operation labels use these prefixes: **FS** = CephFS, **R** = RADOS, **S3** = S3/RGW; **C** = create, **RC** = read after create, **U** = update overwrite, **RU** = read after update, **D** = delete. Values are ordered to match the labels. Separate charts are used because latency and throughput have different units and ranges.
-
-#### Mean latency (ms)
-
-```mermaid
-xychart-beta
-    title "Mean latency by interface and operation (ms)"
-    x-axis ["FS-C", "FS-RC", "FS-U", "FS-RU", "FS-D", "R-C", "R-RC", "R-U", "R-RU", "R-D", "S3-C", "S3-RC", "S3-U", "S3-RU", "S3-D"]
-    y-axis "Milliseconds" 0 --> 20
-    bar [12.076, 0.165, 5.099, 0.167, 9.913, 5.449, 0.845, 5.300, 0.783, 4.774, 13.334, 7.042, 18.188, 7.048, 12.895]
-```
-
-#### Throughput (operations per second)
-
-```mermaid
-xychart-beta
-    title "Operation throughput (ops/s)"
-    x-axis ["FS-C", "FS-RC", "FS-U", "FS-RU", "FS-D", "R-C", "R-RC", "R-U", "R-RU", "R-D", "S3-C", "S3-RC", "S3-U", "S3-RU", "S3-D"]
-    y-axis "Operations per second" 0 --> 6500
-    bar [82.810, 6078.487, 196.102, 5986.544, 100.873, 183.530, 1183.245, 188.692, 1276.729, 209.466, 74.996, 141.999, 54.982, 141.882, 77.547]
-```
-
-#### Payload throughput (MiB/s)
-
-```mermaid
-xychart-beta
-    title "Payload throughput (MiB/s)"
-    x-axis ["FS-C", "FS-RC", "FS-U", "FS-RU", "FS-D", "R-C", "R-RC", "R-U", "R-RU", "R-D", "S3-C", "S3-RC", "S3-U", "S3-RU", "S3-D"]
-    y-axis "MiB per second" 0 --> 25
-    bar [0.323, 23.744, 0.766, 23.385, 0, 0.717, 4.622, 0.737, 4.987, 0, 0.293, 0.555, 0.215, 0.554, 0]
-```
-
-## Client resource measurements
-
-These are client-laptop measurements sampled about every 0.5 seconds. They do not measure CPU or memory on Ceph OSD, MDS, or RGW hosts.
-
-| Run | Samples | System CPU avg / max | Benchmark process CPU avg / max | 1-minute load avg / max | Process RSS max | Available memory before / after |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| CephFS | 56 | 80.94% / 94.72% | 4.85% / 6.18% | 6.58 / 6.86 | 23.3 MiB | 11.71 / 11.68 GiB |
-| RADOS | 46 | 80.82% / 100.00% | 7.73% / 9.38% | 6.04 / 6.23 | 43.4 MiB | 11.85 / 11.89 GiB |
-| S3/RGW | 139 | 79.36% / 99.70% | 28.37% / 31.89% | 3.65 / 4.08 | 53.4 MiB | 10.63 / 10.57 GiB |
-
-System CPU and load were already high across these runs. This background client load may have affected the results, so treat them as initial measurements rather than a controlled final comparison.
-
-## What each test tells us
+Results are grouped by interface below. All reported operation counts were 1,000 successful out of 1,000 attempts. The original interface runs used 4 KiB objects and one warm-up object. CephFS also has a later run that added a 1 KiB partial update; it is shown separately because it was a different run. RADOS and S3/RGW partial updates remain unmeasured.
 
 ### CephFS
 
-The CephFS kernel client completed every operation successfully. File creation and deletion took longer than the reads and overwrite in this run. The very low read latency is consistent with client-side caching being involved; it should not be read as a direct measure of uncached storage latency. The run exercised filesystem semantics, including file creation, reading, overwriting, and removal on the mounted CephFS path.
+#### Baseline run
 
-### RADOS
+**Run ID:** `20261204T002008Z-35c8158d` · **Elapsed:** 27.77 seconds · **Mount:** `/mnt/ceph-benchmark`
 
-The native librados test also completed all 1,000 operations successfully after correcting the delete method. It showed lower mean create, update, and delete latency than the CephFS and S3/RGW runs in this particular setup. RADOS reads were slower than CephFS reads, but these paths use different clients, protocols, and caching behavior. This is a useful baseline for direct object access through the Ceph API.
+| Operation | Mean (ms) | p50 (ms) | p95 (ms) | p99 (ms) | ops/s | MiB/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Create | 12.076 | 10.438 | 21.807 | 35.862 | 82.810 | 0.323 |
+| Read after create | 0.165 | 0.148 | 0.243 | 0.480 | 6078.487 | 23.744 |
+| Full overwrite | 5.099 | 4.032 | 9.521 | 16.762 | 196.102 | 0.766 |
+| Read after full overwrite | 0.167 | 0.150 | 0.300 | 0.574 | 5986.544 | 23.385 |
+| Delete | 9.913 | 8.510 | 18.459 | 28.663 | 100.873 | 0.000 |
 
-### S3/RGW
+#### Baseline charts
 
-The S3/RGW test completed all operations successfully through the HTTP S3-compatible endpoint. Reads and writes had higher latency than the native RADOS run, with overwrite the slowest operation. This is expected to include the RGW and HTTP/API path in addition to object storage work. The benchmark process CPU was also higher during this run, and the laptop's system CPU was busy, so the numbers should be repeated under lower and more consistent client load before drawing strong conclusions.
+Operation labels: C = create, RC = read after create, U = full overwrite, RU = read after overwrite, D = delete.
 
-## How update was implemented
+```mermaid
+xychart-beta
+    title "CephFS baseline mean latency (ms)"
+    x-axis ["C", "RC", "U", "RU", "D"]
+    y-axis "Milliseconds" 0 --> 15
+    bar [12.076, 0.165, 5.099, 0.167, 9.913]
+```
 
-The benchmark measures an **overwrite** as its update operation. It first creates an object/file with an original 4 KiB payload, then writes a different 4 KiB payload to the same name/key. It subsequently reads the item and checks that the new payload is present. This represents replacing the whole stored value; it does not measure a partial or byte-range update.
+```mermaid
+xychart-beta
+    title "CephFS baseline operations per second"
+    x-axis ["C", "RC", "U", "RU", "D"]
+    y-axis "Operations per second" 0 --> 6500
+    bar [82.810, 6078.487, 196.102, 5986.544, 100.873]
+```
 
-The interfaces expose different APIs, so the overwrite is implemented in each interface's normal way:
+```mermaid
+xychart-beta
+    title "CephFS baseline payload throughput (MiB/s)"
+    x-axis ["C", "RC", "U", "RU", "D"]
+    y-axis "MiB per second" 0 --> 25
+    bar [0.323, 23.744, 0.766, 23.385, 0]
+```
 
-| Interface | Update action used by the benchmark | What it means |
-| --- | --- | --- |
-| CephFS | Opens the existing file with `r+b`, seeks to byte 0, writes the replacement payload, truncates to the new length, flushes, and calls `fsync` when enabled. | Replaces the file contents in place through ordinary filesystem calls. |
-| RADOS | Calls `Ioctx.write_full(key, updated_payload)` on the existing object name. | Replaces the entire object value with the supplied payload. |
-| S3/RGW | Calls `PutObject` for the same bucket and key with the replacement payload. The test bucket was unversioned. | Stores the new value at the same S3 key, replacing its current contents. |
+#### Baseline client resources
 
-The operation is timed as a whole API/syscall action. Read-back and payload comparison happen afterward and are not included in the update latency. Thus, the results compare full-value overwrite paths, not a standardized partial-update primitive shared across all three interfaces.
+Client-side samples were taken every 0.5 seconds. These do not measure CPU or memory on Ceph daemons.
 
-## Partial-update measurement added
+| Samples | System CPU avg / max | Benchmark process CPU avg / max | 1-minute load avg / max | Process RSS max | Available memory before / after |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 56 | 80.94% / 94.72% | 4.85% / 6.18% | 6.58 / 6.86 | 23.3 MiB | 11.71 / 11.68 GiB |
 
-The benchmark script now performs an additional partial update immediately after the full overwrite and its read-back verification. The default patch is one quarter of each object (at least one byte), placed around the middle of the object. For the 4 KiB runs in this report, that means a 1 KiB patch. A second read-back verifies that the patched range changed as expected and all bytes outside the range remained as they were after the full overwrite.
+#### Partial-update follow-up
 
-| Interface | Partial-update implementation | What the reported cost includes |
-| --- | --- | --- |
-| CephFS | Seek to the patch offset in the existing file and write only the patch bytes; flush and fsync when enabled. | The offset write syscall path and configured fsync. |
-| RADOS | Write only the patch bytes to the existing object at the selected offset. | The native librados range write. |
-| S3/RGW | GET the full object, replace the selected range client-side, then PUT the full object to the same key. | Both HTTP requests and transfer of the full object in and out. This is a read-modify-write emulation, not an in-place S3 partial write. |
-
-The operation is recorded as `update_partial`; its verification is recorded separately as `read_after_partial_update`. For MiB/s accounting, CephFS and RADOS count the patch bytes, while S3/RGW counts the full object body received plus the full object body sent. This makes the S3/RGW figure reflect its extra data movement. Latency includes the entire update action, including GET plus PUT for S3/RGW, while read-back verification is outside the update timing.
-
-**Partial-update result status:** The CephFS follow-up run below includes partial-update measurements. RADOS and S3/RGW have not yet been rerun with the updated script. The original cross-interface table and charts above remain the earlier full-overwrite baseline; the follow-up is reported separately so results from different runs are not mixed.
-
-### CephFS partial-update follow-up
-
-**Run ID:** `20261204T095228Z-975f6b88`  
-**Workload:** 4 KiB objects, 1,000 measured objects, one warm-up object, serial execution, CephFS fsync enabled.  
-**Elapsed:** 34.99 seconds.  
-**Validation:** 1,000/1,000 successes for every operation; all read-back checks passed and all deletes were verified.
+**Run ID:** `20261204T095228Z-975f6b88` · **Elapsed:** 34.99 seconds · **Workload:** 4 KiB files, 1 KiB partial range, 1,000 measured objects, one warm-up, fsync enabled.
 
 | Operation | Mean (ms) | p50 (ms) | p95 (ms) | p99 (ms) | ops/s | MiB/s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -150,35 +91,157 @@ The operation is recorded as `update_partial`; its verification is recorded sepa
 | Read after partial update | 0.202 | 0.180 | 0.310 | 0.648 | 4947.941 | 19.328 |
 | Delete | 10.015 | 8.746 | 16.050 | 28.219 | 99.847 | 0.000 |
 
-In this run, the 1 KiB partial write took a mean of 6.932 ms, about 36% longer than the 4 KiB full overwrite (5.088 ms). The partial update sends fewer logical bytes, but it still has to open the existing file and perform the write at an offset; the MiB/s figure reflects the 1 KiB patch size. This is one run under a heavily loaded client, so it is an initial observation rather than a definitive performance difference.
-
-#### Update latency comparison in this follow-up run
+Every operation succeeded and read-back verification passed. In this run the partial write mean was about 36% higher than the full overwrite mean. This is one run under high client CPU load, so treat the difference as preliminary.
 
 ```mermaid
 xychart-beta
-    title "CephFS update mean latency (ms)"
-    x-axis ["Full overwrite", "1 KiB partial update"]
+    title "CephFS follow-up update mean latency (ms)"
+    x-axis ["Full overwrite", "1 KiB partial"]
     y-axis "Milliseconds" 0 --> 8
     bar [5.088, 6.932]
 ```
 
-#### Update throughput comparison in this follow-up run
-
 ```mermaid
 xychart-beta
-    title "CephFS update throughput"
-    x-axis ["Full overwrite", "1 KiB partial update"]
+    title "CephFS follow-up update throughput (MiB/s)"
+    x-axis ["Full overwrite", "1 KiB partial"]
     y-axis "MiB per second" 0 --> 1
     bar [0.768, 0.141]
 ```
 
-Client resource samples were taken every 0.5 seconds on the laptop, not on the Ceph daemons:
+#### Partial-update follow-up client resources
 
 | Samples | System CPU avg / max | Benchmark process CPU avg / max | 1-minute load avg / max | Process RSS max | Available memory before / after |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 70 | 85.55% / 99.57% | 5.62% / 6.57% | 5.44 / 5.68 | 24.5 MiB | 9.13 / 9.48 GiB |
 
-System CPU remained very high during the run, while the benchmark process itself averaged 5.62%. Background activity on the client may therefore have influenced operation latency.
+The laptop's system CPU was heavily used during both CephFS runs. This system-wide metric includes background processes; the benchmark-process CPU figure is specific to the script.
+
+### RADOS
+
+**Run ID:** `20261204T010445Z-6dc9b5f1` · **Elapsed:** 22.81 seconds · **Pool:** `thesis-rados-lab` · **Client:** `client.bench`
+
+| Operation | Mean (ms) | p50 (ms) | p95 (ms) | p99 (ms) | ops/s | MiB/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Create | 5.449 | 4.289 | 12.043 | 21.441 | 183.530 | 0.717 |
+| Read after create | 0.845 | 0.575 | 2.019 | 4.624 | 1183.245 | 4.622 |
+| Full overwrite | 5.300 | 4.023 | 10.751 | 21.235 | 188.692 | 0.737 |
+| Read after full overwrite | 0.783 | 0.583 | 1.594 | 3.627 | 1276.729 | 4.987 |
+| Delete | 4.774 | 3.717 | 9.734 | 14.820 | 209.466 | 0.000 |
+
+#### RADOS charts
+
+Operation labels: C = create, RC = read after create, U = full overwrite, RU = read after overwrite, D = delete.
+
+```mermaid
+xychart-beta
+    title "RADOS mean latency (ms)"
+    x-axis ["C", "RC", "U", "RU", "D"]
+    y-axis "Milliseconds" 0 --> 6
+    bar [5.449, 0.845, 5.300, 0.783, 4.774]
+```
+
+```mermaid
+xychart-beta
+    title "RADOS operations per second"
+    x-axis ["C", "RC", "U", "RU", "D"]
+    y-axis "Operations per second" 0 --> 1400
+    bar [183.530, 1183.245, 188.692, 1276.729, 209.466]
+```
+
+```mermaid
+xychart-beta
+    title "RADOS payload throughput (MiB/s)"
+    x-axis ["C", "RC", "U", "RU", "D"]
+    y-axis "MiB per second" 0 --> 6
+    bar [0.717, 4.622, 0.737, 4.987, 0]
+```
+
+#### RADOS client resources
+
+| Samples | System CPU avg / max | Benchmark process CPU avg / max | 1-minute load avg / max | Process RSS max | Available memory before / after |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 46 | 80.82% / 100.00% | 7.73% / 9.38% | 6.04 / 6.23 | 43.4 MiB | 11.85 / 11.89 GiB |
+
+The corrected RADOS run had 1,000/1,000 successful operations. Partial-update measurements have not yet been collected for RADOS.
+
+### S3/RGW
+
+**Run ID:** `20261204T091600Z-fd0b041d` · **Elapsed:** 69.34 seconds · **Bucket:** `mayembe-ceph-crud-20261204` · **Endpoint:** `http://192.168.122.239:8080`
+
+| Operation | Mean (ms) | p50 (ms) | p95 (ms) | p99 (ms) | ops/s | MiB/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Create | 13.334 | 12.039 | 19.326 | 35.484 | 74.996 | 0.293 |
+| Read after create | 7.042 | 6.441 | 10.102 | 16.511 | 141.999 | 0.555 |
+| Full overwrite | 18.188 | 16.330 | 28.213 | 44.839 | 54.982 | 0.215 |
+| Read after full overwrite | 7.048 | 6.461 | 9.982 | 18.058 | 141.882 | 0.554 |
+| Delete | 12.895 | 11.597 | 18.614 | 34.896 | 77.547 | 0.000 |
+
+#### S3/RGW charts
+
+Operation labels: C = create, RC = read after create, U = full overwrite, RU = read after overwrite, D = delete.
+
+```mermaid
+xychart-beta
+    title "S3/RGW mean latency (ms)"
+    x-axis ["C", "RC", "U", "RU", "D"]
+    y-axis "Milliseconds" 0 --> 20
+    bar [13.334, 7.042, 18.188, 7.048, 12.895]
+```
+
+```mermaid
+xychart-beta
+    title "S3/RGW operations per second"
+    x-axis ["C", "RC", "U", "RU", "D"]
+    y-axis "Operations per second" 0 --> 160
+    bar [74.996, 141.999, 54.982, 141.882, 77.547]
+```
+
+```mermaid
+xychart-beta
+    title "S3/RGW payload throughput (MiB/s)"
+    x-axis ["C", "RC", "U", "RU", "D"]
+    y-axis "MiB per second" 0 --> 0.6
+    bar [0.293, 0.555, 0.215, 0.554, 0]
+```
+
+#### S3/RGW client resources
+
+| Samples | System CPU avg / max | Benchmark process CPU avg / max | 1-minute load avg / max | Process RSS max | Available memory before / after |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 139 | 79.36% / 99.70% | 28.37% / 31.89% | 3.65 / 4.08 | 53.4 MiB | 10.63 / 10.57 GiB |
+
+The S3/RGW run included HTTP API work and had higher benchmark-process CPU than the other interface runs. Partial-update measurements have not yet been collected for S3/RGW.
+
+## What the results tell us
+
+- **CephFS:** The baseline run's read latencies were very low, which may include client-side caching. The follow-up's 1 KiB partial write took longer on average than its 4 KiB full overwrite, but this is a single run under high system load.
+- **RADOS:** The native object interface completed its operations successfully and had lower mean write/delete latency than the S3/RGW run in this setup. These results don't include partial updates yet.
+- **S3/RGW:** Operations include the HTTP/RGW path. Full overwrite and read latencies were higher than the native RADOS run in this setup; S3/RGW partial updates have not yet been tested.
+
+## How update was implemented
+
+The benchmark measures a full overwrite by writing a different payload to the same file/object/key, then reading it back to verify the new value. The read-back comparison is outside the update timer.
+
+| Interface | Full overwrite action | Meaning |
+| --- | --- | --- |
+| CephFS | Open existing file with `r+b`, seek to byte 0, write replacement payload, truncate to its length, flush, and call `fsync` when enabled. | Replaces the file contents using filesystem calls. |
+| RADOS | Call `Ioctx.write_full(key, updated_payload)` on the existing object name. | Replaces the entire object value. |
+| S3/RGW | Call `PutObject` to the same bucket and key with the replacement payload. The test bucket was unversioned. | Replaces the current value at that key. |
+
+The full-overwrite operation measures replacing the whole value, not a standardized partial-update primitive.
+
+### Partial updates
+
+The benchmark's `update_partial` operation writes one quarter of each object (at least one byte), around the middle of the object. For the 4 KiB objects here, the patch is 1 KiB. It then verifies the complete object with a `read_after_partial_update` operation, checking both the changed range and the unchanged surrounding bytes.
+
+| Interface | Partial update action | Measured cost |
+| --- | --- | --- |
+| CephFS | Seek to the patch offset in the existing file and write only the patch bytes; flush and call `fsync` when enabled. | Offset write syscall path and configured fsync. |
+| RADOS | Write only the patch bytes to the existing object at the selected offset. | Native librados range write. |
+| S3/RGW | GET the full object, patch the requested range client-side, then PUT the full object to the same key. | Both HTTP requests and full-object payload transfer; S3/RGW has no in-place partial write in this benchmark. |
+
+For MiB/s accounting, CephFS and RADOS count the patch bytes; S3/RGW counts the full object body received plus the full object body sent. The update timer includes the full S3/RGW GET-plus-PUT read-modify-write sequence. The later verification read is timed as its own operation.
 
 ## Step-by-step experiment process
 
