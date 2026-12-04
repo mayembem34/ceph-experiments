@@ -45,6 +45,40 @@ All latencies are in milliseconds. Throughput is shown as operations per second 
 | S3/RGW | Read after update | 1000/1000 | 7.048 | 6.461 | 9.982 | 18.058 | 141.882 | 0.554 |
 | S3/RGW | Delete | 1000/1000 | 12.895 | 11.597 | 18.614 | 34.896 | 77.547 | 0.000 |
 
+### Bar charts
+
+The operation labels use these prefixes: **FS** = CephFS, **R** = RADOS, **S3** = S3/RGW; **C** = create, **RC** = read after create, **U** = update overwrite, **RU** = read after update, **D** = delete. Values are ordered to match the labels. Separate charts are used because latency and throughput have different units and ranges.
+
+#### Mean latency (ms)
+
+```mermaid
+xychart-beta
+    title "Mean latency by interface and operation (ms)"
+    x-axis ["FS-C", "FS-RC", "FS-U", "FS-RU", "FS-D", "R-C", "R-RC", "R-U", "R-RU", "R-D", "S3-C", "S3-RC", "S3-U", "S3-RU", "S3-D"]
+    y-axis "Milliseconds" 0 --> 20
+    bar [12.076, 0.165, 5.099, 0.167, 9.913, 5.449, 0.845, 5.300, 0.783, 4.774, 13.334, 7.042, 18.188, 7.048, 12.895]
+```
+
+#### Throughput (operations per second)
+
+```mermaid
+xychart-beta
+    title "Operation throughput (ops/s)"
+    x-axis ["FS-C", "FS-RC", "FS-U", "FS-RU", "FS-D", "R-C", "R-RC", "R-U", "R-RU", "R-D", "S3-C", "S3-RC", "S3-U", "S3-RU", "S3-D"]
+    y-axis "Operations per second" 0 --> 6500
+    bar [82.810, 6078.487, 196.102, 5986.544, 100.873, 183.530, 1183.245, 188.692, 1276.729, 209.466, 74.996, 141.999, 54.982, 141.882, 77.547]
+```
+
+#### Payload throughput (MiB/s)
+
+```mermaid
+xychart-beta
+    title "Payload throughput (MiB/s)"
+    x-axis ["FS-C", "FS-RC", "FS-U", "FS-RU", "FS-D", "R-C", "R-RC", "R-U", "R-RU", "R-D", "S3-C", "S3-RC", "S3-U", "S3-RU", "S3-D"]
+    y-axis "MiB per second" 0 --> 25
+    bar [0.323, 23.744, 0.766, 23.385, 0, 0.717, 4.622, 0.737, 4.987, 0, 0.293, 0.555, 0.215, 0.554, 0]
+```
+
 ## Client resource measurements
 
 These are client-laptop measurements sampled about every 0.5 seconds. They do not measure CPU or memory on Ceph OSD, MDS, or RGW hosts.
