@@ -208,7 +208,23 @@ These averages use the **current CephFS run with partial updates**, the correcte
 
 Partial update is currently measured only for CephFS, so its row is not a three-interface average. The p50/p95/p99 columns are arithmetic averages of interface-level percentiles, not percentiles calculated from pooled samples. Treat the cross-interface values as descriptive summaries because the interfaces use different clients and protocols.
 
-The equally weighted averages of the three runs' client resource summaries are **81.91% system CPU**, **13.91% benchmark-process CPU**, **5.04 one-minute load average**, and **40.4 MiB maximum process RSS**. These are averages of per-run values, not duration-weighted averages. They describe the client laptop, not Ceph daemon hosts.
+#### Average client resource use across the three runs
+
+Each value below is an equally weighted arithmetic average of the per-run resource summaries. “Average peak” means the average of each run's sampled maximum; it is not one combined peak.
+
+| Client resource metric | Average across runs |
+| --- | ---: |
+| System CPU average | 81.91% |
+| System CPU average of run maxima | 99.76% |
+| Benchmark process CPU average | 13.91% |
+| Benchmark process CPU average of run maxima | 15.95% |
+| 1-minute load average | 5.04 |
+| 1-minute load average of run maxima | 5.33 |
+| Benchmark process maximum RSS (average of run maxima) | 40.4 MiB |
+| Available memory before runs (average) | 10.54 GiB |
+| Available memory after runs (average) | 10.65 GiB |
+
+These figures summarize the client laptop only, not CPU or memory on Ceph daemon hosts. The resource averages are not duration-weighted; each interface run contributes equally.
 
 ## What the results tell us
 
