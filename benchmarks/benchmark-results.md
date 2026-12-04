@@ -198,22 +198,6 @@ xychart-beta
 
 The S3/RGW run included HTTP API work and had higher benchmark-process CPU than the other interface runs. Partial-update measurements have not yet been collected for S3/RGW.
 
-### Cross-interface arithmetic averages
-
-These arithmetic averages use the current CephFS and RADOS partial-update runs plus the S3/RGW full-overwrite run. Each available interface run contributes equally. The earlier CephFS baseline and failed RADOS delete attempt are excluded.
-
-| Operation | Mean latency (ms) | Average p50 (ms) | Average p95 (ms) | Average p99 (ms) | Average ops/s | Average MiB/s |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Create | 10.152 | 8.846 | 16.407 | 27.987 | 116.869 | 0.457 |
-| Read after create | 2.671 | 2.415 | 4.014 | 6.681 | 2311.105 | 9.028 |
-| Full overwrite | 9.426 | 8.238 | 15.367 | 26.290 | 150.490 | 0.588 |
-| Read after full overwrite | 2.680 | 2.424 | 3.944 | 7.227 | 2138.702 | 8.354 |
-| Partial update | 5.898 | 4.984 | 10.403 | 19.159 | 174.936 | 0.171 |
-| Read after partial update | 0.507 | 0.406 | 0.996 | 2.125 | 3089.130 | 12.067 |
-| Delete | 9.221 | 8.059 | 14.724 | 26.035 | 129.264 | 0.000 |
-
-Partial-update rows average only CephFS and RADOS because S3/RGW has not yet been rerun with partial updates. Percentile columns are arithmetic averages of interface-level percentiles, not percentiles calculated from pooled samples. Treat all cross-interface values as descriptive summaries because the interfaces use different clients and protocols.
-
 ## Discussion
 
 The comparisons below use the interface results reported above: CephFS run `20261204T095228Z-975f6b88`, RADOS run `20261204T102105Z-c14d247c`, and S3/RGW run `20261204T091600Z-fd0b041d`. Each measured operation had 1,000 successful attempts. Lower latency is better; higher ops/s is better. The ops/s values are the reported aggregate operation rates, not reciprocals of median latency.
