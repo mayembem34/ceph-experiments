@@ -91,7 +91,7 @@ start ceph-mds -f -i a
 retry ceph-fuse --id admin /mnt/cephfs
 mkdir -p /var/lib/ceph/radosgw/ceph-rgw.a
 ceph auth get-or-create client.rgw.a mon 'allow rw' osd 'allow rwx' -o /etc/ceph/ceph.client.rgw.a.keyring
-start radosgw -f -n client.rgw.a > /run/rgw.log 2>&1
+start radosgw -f -n client.rgw.a --keyring /etc/ceph/ceph.client.rgw.a.keyring > /run/rgw.log 2>&1
 radosgw-admin user create --uid=benchmark --display-name='Disposable benchmark' > /run/lab-s3.json
 retry python3 -c 'import socket; socket.create_connection(("127.0.0.1", 8080), timeout=2).close()'
 python3 - <<'PY'
