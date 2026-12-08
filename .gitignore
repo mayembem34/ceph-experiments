@@ -1,0 +1,5 @@
+.env
+ceph-benchmark-results/
+*.keyring
+*.tar
+__pycache__/

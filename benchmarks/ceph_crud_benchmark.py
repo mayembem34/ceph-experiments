@@ -513,7 +513,7 @@ def validate_cephfs_mount(path: Path) -> None:
         result = subprocess.run(["findmnt", "-n", "-o", "FSTYPE", "--target", str(path)],
                                 check=True, capture_output=True, text=True)
         fstype = result.stdout.strip()
-        if fstype and fstype != "ceph":
+        if fstype not in {"ceph", "fuse.ceph", "fuse.ceph-fuse"}:
             raise RuntimeError(f"{path} is mounted as {fstype!r}, not CephFS; refusing to benchmark a local/other filesystem")
     except FileNotFoundError:
         if not os.path.ismount(path):

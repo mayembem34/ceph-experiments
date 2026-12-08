@@ -1,5 +1,7 @@
 # Ceph CRUD benchmark
 
+For reusable images and disposable benchmark containers, see [Running with Docker](DOCKER.md).
+
 `ceph_crud_benchmark.py` runs a bounded, serial CRUD workload against CephFS, native RADOS, and S3 through RGW. Each test item follows this sequence:
 
 1. Create a new file/object.

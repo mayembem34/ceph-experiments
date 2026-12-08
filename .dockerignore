@@ -1,0 +1,7 @@
+**
+!Dockerfile
+!benchmarks/
+!benchmarks/ceph_crud_benchmark.py
+!docker/
+!docker/lab-entrypoint.sh
+!docker/lab-benchmark.sh

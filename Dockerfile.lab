@@ -1,0 +1,10 @@
+FROM ubuntu:24.04
+ENV DEBIAN_FRONTEND=noninteractive PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ceph-mon ceph-mgr ceph-osd ceph-mds ceph-fuse radosgw ceph-common \
+    python3 python3-rados python3-boto3 util-linux uuid-runtime ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+COPY benchmarks/ceph_crud_benchmark.py /app/ceph_crud_benchmark.py
+COPY docker/lab-entrypoint.sh /app/lab-entrypoint.sh
+COPY docker/lab-benchmark.sh /app/lab-benchmark.sh
+ENTRYPOINT ["bash", "/app/lab-entrypoint.sh"]

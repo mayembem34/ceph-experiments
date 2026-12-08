@@ -1,0 +1,55 @@
+x-client: &client
+  image: ${BENCHMARK_IMAGE:-ceph-benchmark:local}
+  build: .
+  user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+  network_mode: host
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: [/tmp]
+
+services:
+  cephfs:
+    <<: *client
+    volumes:
+      - type: bind
+        source: ${RESULTS_DIR:-./ceph-benchmark-results}
+        target: /results
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CEPHFS_HOST_PATH:-/mnt/ceph-benchmark}
+        target: /mnt/cephfs
+        bind:
+          create_host_path: false
+    command: [--interfaces, cephfs, --cephfs-root, /mnt/cephfs, --sizes, "${BENCHMARK_SIZES:-4K}", --objects, "${BENCHMARK_OBJECTS:-1000}", --warmup-objects, "${BENCHMARK_WARMUP_OBJECTS:-1}", --output-dir, /results]
+  rados:
+    <<: *client
+    volumes:
+      - type: bind
+        source: ${RESULTS_DIR:-./ceph-benchmark-results}
+        target: /results
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CEPH_CONFIG_DIR:-/etc/ceph}
+        target: /etc/ceph
+        read_only: true
+        bind:
+          create_host_path: false
+    command: [--interfaces, rados, --ceph-conf, /etc/ceph/ceph.conf, --rados-id, "${RADOS_ID:-client.bench}", --rados-pool, "${RADOS_POOL:-thesis-rados-lab}", --sizes, "${BENCHMARK_SIZES:-4K}", --objects, "${BENCHMARK_OBJECTS:-1000}", --warmup-objects, "${BENCHMARK_WARMUP_OBJECTS:-1}", --output-dir, /results]
+  s3:
+    <<: *client
+    environment:
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+      AWS_EC2_METADATA_DISABLED: "true"
+    volumes:
+      - type: bind
+        source: ${RESULTS_DIR:-./ceph-benchmark-results}
+        target: /results
+        bind:
+          create_host_path: false
+    command: [--interfaces, s3, --s3-endpoint, "${S3_ENDPOINT:-http://192.168.122.239:8080}", --s3-bucket, "${S3_BUCKET:-mayembe-ceph-crud-20261204}", --s3-region, "${S3_REGION:-us-east-1}", --sizes, "${BENCHMARK_SIZES:-4K}", --objects, "${BENCHMARK_OBJECTS:-1000}", --warmup-objects, "${BENCHMARK_WARMUP_OBJECTS:-1}", --output-dir, /results]

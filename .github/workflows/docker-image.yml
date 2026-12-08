@@ -1,0 +1,57 @@
+name: Build benchmark Docker image
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [Dockerfile, Dockerfile.lab, docker/**, .dockerignore, compose.yaml, compose.lab.yaml, benchmarks/ceph_crud_benchmark.py, .github/workflows/docker-image.yml]
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+      - name: Build image
+        run: docker build -t ceph-benchmark:local .
+      - name: Check CLI and native dependencies
+        run: |
+          docker run --rm ceph-benchmark:local --help
+          docker run --rm --entrypoint python3 ceph-benchmark:local -c 'import rados, boto3; print("Client dependencies imported")'
+      - name: Export reusable image
+        run: docker save ceph-benchmark:local | gzip > ceph-benchmark-linux-amd64.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ceph-benchmark-linux-amd64
+          path: ceph-benchmark-linux-amd64.tar.gz
+          retention-days: 7
+
+  disposable-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare FUSE and results
+        run: |
+          sudo modprobe fuse
+          mkdir -p ceph-benchmark-results
+      - name: Build lab image
+        run: docker compose -f compose.lab.yaml build
+      - name: Bootstrap lab and verify all interfaces
+        run: |
+          docker compose -f compose.lab.yaml up -d --wait --wait-timeout 240
+          docker compose -f compose.lab.yaml exec -T lab bash /app/lab-benchmark.sh --objects 2
+      - name: Inspect startup logs
+        if: always()
+        run: docker compose -f compose.lab.yaml logs --tail 200
+      - name: Remove disposable cluster
+        if: always()
+        run: docker compose -f compose.lab.yaml down
+      - name: Export reusable lab image
+        run: docker save ceph-benchmark-lab:local | gzip > ceph-benchmark-lab-linux-amd64.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ceph-benchmark-lab-linux-amd64
+          path: ceph-benchmark-lab-linux-amd64.tar.gz
+          retention-days: 7

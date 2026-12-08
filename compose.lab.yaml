@@ -1,0 +1,25 @@
+name: ceph-disposable-lab
+services:
+  lab:
+    image: ceph-benchmark-lab:local
+    build:
+      context: .
+      dockerfile: Dockerfile.lab
+    init: true
+    cap_add: [SYS_ADMIN]
+    devices: [/dev/fuse:/dev/fuse]
+    security_opt: [apparmor:unconfined]
+    shm_size: 256m
+    stop_grace_period: 30s
+    volumes:
+      - type: bind
+        source: ${RESULTS_DIR:-./ceph-benchmark-results}
+        target: /results
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: [CMD, test, -f, /run/lab-ready]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+      start_period: 20s

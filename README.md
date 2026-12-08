@@ -1,5 +1,7 @@
 # Ceph experiments
 
+Run the benchmark in disposable containers using the [Docker guide](benchmarks/DOCKER.md).
+
 Lab notes for a Ceph Squid cluster running on one Linux laptop and two Ubuntu VMs. The experiments cover cluster health, native RADOS, CephFS, and S3 through RADOS Gateway.
 
 ## 20 November 2026 — Cluster baseline and monitor disk space
