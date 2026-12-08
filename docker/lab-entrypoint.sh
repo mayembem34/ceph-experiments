@@ -3,6 +3,7 @@ set -Eeuo pipefail
 pids=()
 shutdown() {
   trap - EXIT INT TERM
+  [[ ! -f /run/rgw.log ]] || tail -n 100 /run/rgw.log
   rm -f /run/lab-ready
   fusermount -u /mnt/cephfs 2>/dev/null || true
   if ((${#pids[@]})); then
@@ -16,6 +17,9 @@ retry() {
   local attempt
   for attempt in {1..120}; do
     if "$@"; then return 0; fi
+    for daemon_pid in "${pids[@]}"; do
+      kill -0 "$daemon_pid" 2>/dev/null || { echo "Ceph daemon exited during bootstrap: $daemon_pid" >&2; return 1; }
+    done
     sleep 1
   done
   echo "Timed out waiting for: $*" >&2
@@ -52,6 +56,8 @@ err to stderr = true
 log file =
 [client.rgw.a]
 rgw frontends = beast port=8080
+rgw thread pool size = 16
+rgw max concurrent requests = 64
 rgw data = /var/lib/ceph/radosgw/ceph-rgw.a
 CONF
 ceph-authtool --create-keyring /tmp/mon.keyring --gen-key -n mon. --cap mon 'allow *'
@@ -85,9 +91,9 @@ start ceph-mds -f -i a
 retry ceph-fuse --id admin /mnt/cephfs
 mkdir -p /var/lib/ceph/radosgw/ceph-rgw.a
 ceph auth get-or-create client.rgw.a mon 'allow rw' osd 'allow rwx' -o /etc/ceph/ceph.client.rgw.a.keyring
-start radosgw -f -n client.rgw.a
+start radosgw -f -n client.rgw.a > /run/rgw.log 2>&1
 radosgw-admin user create --uid=benchmark --display-name='Disposable benchmark' > /run/lab-s3.json
-retry python3 -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8080")'
+retry python3 -c 'import socket; socket.create_connection(("127.0.0.1", 8080), timeout=2).close()'
 python3 - <<'PY'
 import json, boto3
 key = json.load(open('/run/lab-s3.json'))['keys'][0]
