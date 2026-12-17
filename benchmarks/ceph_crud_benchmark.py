@@ -146,7 +146,7 @@ class CephFSBackend(Backend):
     def delete(self, key: str) -> None:
         self._path(key).unlink()
         if self.fsync:
-            fd = os.open(self.root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            fd = os.open(self._path(key).parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
             try:
                 os.fsync(fd)
             finally:
@@ -218,7 +218,7 @@ class RadosBackend(Backend):
 
 
 class S3Backend(Backend):
-    def __init__(self, endpoint: str, bucket: str, region: str):
+    def __init__(self, endpoint: str, bucket: str, region: str, *, check_bucket: bool = True):
         try:
             import boto3  # type: ignore
             from botocore.config import Config  # type: ignore
@@ -229,9 +229,13 @@ class S3Backend(Backend):
             "s3", endpoint_url=endpoint, region_name=region,
             config=Config(signature_version="s3v4", retries={"total_max_attempts": 1}),
         )
-        versioning = self.client.get_bucket_versioning(Bucket=bucket)
-        if versioning.get("Status") == "Enabled":
-            raise RuntimeError("The selected bucket has versioning enabled; use an unversioned test bucket so DELETE has comparable semantics")
+        if check_bucket:
+            self.check_unversioned()
+
+    def check_unversioned(self) -> None:
+        versioning = self.client.get_bucket_versioning(Bucket=self.bucket)
+        if versioning.get("Status"):
+            raise RuntimeError("Use a bucket that has never been versioned so DELETE has comparable semantics")
 
     def create(self, key: str, data: bytes) -> None:
         self.client.put_object(Bucket=self.bucket, Key=key, Body=data)

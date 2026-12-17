@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [Dockerfile, Dockerfile.lab, docker/**, .dockerignore, compose.yaml, compose.lab.yaml, benchmarks/ceph_crud_benchmark.py, .github/workflows/docker-image.yml]
+    paths: [Dockerfile, Dockerfile.lab, docker/**, .dockerignore, compose.yaml, compose.lab.yaml, benchmarks/ceph_crud_benchmark.py, benchmarks/ceph_scaling_experiment.py, .github/workflows/docker-image.yml]
 permissions:
   contents: read
 jobs:
@@ -18,6 +18,7 @@ jobs:
       - name: Check CLI and native dependencies
         run: |
           docker run --rm ceph-benchmark:local --help
+          docker run --rm --entrypoint python3 ceph-benchmark:local /app/ceph_scaling_experiment.py --help
           docker run --rm --entrypoint python3 ceph-benchmark:local -c 'import rados, boto3; print("Client dependencies imported")'
       - name: Export reusable image
         run: docker save ceph-benchmark:local | gzip > ceph-benchmark-linux-amd64.tar.gz
@@ -42,6 +43,12 @@ jobs:
         run: |
           docker compose -f compose.lab.yaml up -d --wait --wait-timeout 240
           docker compose -f compose.lab.yaml exec -T lab bash /app/lab-benchmark.sh --objects 2
+          for interface in cephfs rados s3; do
+            docker compose -f compose.lab.yaml exec -T lab bash /app/lab-benchmark.sh scaling \
+              --interface "$interface" --count 12 --groups 3 --prefixes 2 --baseline-seconds 0 --update partial
+            docker compose -f compose.lab.yaml exec -T lab bash /app/lab-benchmark.sh scaling \
+              --interface "$interface" --workload fixed-live --count 12 --live-items 2 --groups 2 --baseline-seconds 0
+          done
       - name: Inspect startup logs
         if: always()
         run: docker compose -f compose.lab.yaml logs --tail 200

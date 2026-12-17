@@ -126,3 +126,97 @@ docker load -i ceph-benchmark-lab.tar.gz
 ```
 
 An image contains the installed software and startup scripts. The running cluster's generated state belongs to the container and is deliberately excluded from the reusable image. See [Ceph manual deployment](https://docs.ceph.com/en/reef/install/manual-deployment/) for the bootstrap commands.
+
+## Scaling experiments
+
+Use one container per interface, workload, scale, and trial. The client image connects to the distributed cluster. The disposable lab uses the same runner for a quick functional check.
+
+### Check the disposable lab
+
+```bash
+mkdir -p ceph-benchmark-results
+docker compose -f compose.lab.yaml build
+docker compose -f compose.lab.yaml up -d --wait --wait-timeout 240
+for interface in cephfs rados s3; do
+  docker compose -f compose.lab.yaml exec -T lab bash /app/lab-benchmark.sh scaling \
+    --interface "$interface" --count 12 --groups 3 --prefixes 2 --baseline-seconds 0 || break
+done
+```
+
+The `scaling` argument selects the new runner. The lab container creates its own trial directories, namespaces, and buckets. The original `lab-benchmark.sh --objects 2` entry point remains available.
+
+### Run pilots on the distributed cluster
+
+Configure the existing Compose mounts and credentials, create the host results directory, and build the client once. Give the S3 test identity permission to create, list, and delete buckets as well as perform object CRUD. Its bucket quota must allow the requested number of groups.
+
+```bash
+mkdir -p ceph-benchmark-results
+docker compose build cephfs
+
+docker compose run --rm --no-deps --entrypoint python3 cephfs \
+  /app/ceph_scaling_experiment.py --interface cephfs --cephfs-root /mnt/cephfs \
+  --workload lifecycle --count 1000 --groups 32 --trial 1 --seed 42 --output-dir /results
+
+docker compose run --rm --no-deps --entrypoint python3 rados \
+  /app/ceph_scaling_experiment.py --interface rados --rados-id client.bench \
+  --rados-pool thesis-rados-lab --workload lifecycle --count 1000 --groups 32 \
+  --trial 1 --seed 42 --output-dir /results
+
+docker compose run --rm --no-deps --entrypoint python3 s3 \
+  /app/ceph_scaling_experiment.py --interface s3 --s3-endpoint http://192.168.122.239:8080 \
+  --workload lifecycle --count 1000 --groups 32 --trial 1 --seed 42 --output-dir /results
+```
+
+Replace the example endpoint and identity with your lab settings. For each interface use the same workload configuration and rotate run order between repetitions. Use scale points **1,000, 3,000, 10,000, 30,000, 100,000, 300,000, and 1,000,000**. Pilot 1,000, 10,000, and 100,000 first to budget capacity and time.
+
+| Option | Effect |
+| --- | --- |
+| `--workload lifecycle` | `--count` is the number of items and the number of calls in each create, read, overwrite, and delete phase. Listing and verification are additional phases. |
+| `--workload fixed-live --live-items 1000` | `--count` is the total number of measured CRUD calls and must be divisible by four. Preload and drain are separate phases. The live set varies by at most one during the measured phase. |
+| `--groups 1` or `--groups 32` | Compare a large group against a distributed layout. RADOS selects namespaces without timing namespace creation or removal. |
+| `--prefixes 4` | Create second-level directories or use matching object key prefixes in each group. |
+| `--update partial` | Lifecycle range updates change one quarter of the payload at its midpoint. S3 downloads and rewrites the full object and records two data calls for each successful logical update. |
+| `--payload-size 4K --trial 1 --seed 42` | Control payload, trial identifier, and deterministic data and read order. |
+| `--baseline-seconds 30` | Sample idle conditions before and after the trial. Increase the post-run observation separately in your monitoring system if storage reclamation takes longer. |
+
+Each trial creates a UUID-scoped dataset. Reads verify the expected bytes, the lifecycle workload verifies sampled updates in a separate phase, and listing checks that each group is empty before removal. A failed operation stops the trial and records the error. This makes failures visible and avoids measuring subsequent phases against an incomplete dataset. CephFS sync is enabled by default. Keep the same sync setting across trials.
+
+### Read and compare results
+
+Each run directory holds `manifest.json`, `phases.jsonl`, `windows.jsonl`, `listings.jsonl`, and `resources.jsonl`. Reports are flushed as the trial progresses. Latency percentiles use a bounded logarithmic histogram with approximately 2% bucket spacing. Means use the original timings. Phase elapsed time includes client-side workload generation, verification, and reporting. Per-operation latency isolates the timed call. The resource samples include raw host CPU ticks, available RAM, process CPU time and RSS, and network interface counters in the container's network namespace. The reported network counters include other traffic visible to that namespace.
+
+```bash
+python3 benchmarks/scaling_report.py phases ceph-benchmark-results > scaling-phases.csv
+python3 benchmarks/scaling_report.py scaling ceph-benchmark-results > scaling-slopes.csv
+```
+
+Use a separate results directory for each cluster configuration. The slope export groups measured phase time by workload, interface, and workload settings, then computes median times and adjacent log-log slopes. Plot the phase time, operation latency, and resource metrics against count. Treat slopes as scaling over the measured range. Window live counts help locate changes during population and deletion.
+
+Collect OSD, MDS, RGW, disk, and network metrics with your cluster's Prometheus and host exporters. On the monitoring host, use a JSON object mapping names to queries that match your Prometheus labels and exporter version. For example, with node-exporter and appropriate job labels:
+
+```json
+{
+  "host_cpu_busy": "1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[1m]))",
+  "host_memory_available_bytes": "node_memory_MemAvailable_bytes",
+  "host_network_rx_bytes_per_second": "rate(node_network_receive_bytes_total[1m])",
+  "host_disk_write_bytes_per_second": "rate(node_disk_written_bytes_total[1m])"
+}
+```
+
+Add your daemon CPU and RSS queries from the process or container exporter and pool/placement-group queries from the Ceph exporter. Use the same query settings across trials. Export samples for the exact run interval and align the UTC timestamps to the phase and window files:
+
+```bash
+python3 benchmarks/scaling_report.py prometheus path/to/manifest.json \
+  --url http://monitoring-host:9090 --queries queries.json --step 15s > cluster-series.json
+```
+
+### Recover an interrupted run
+
+Use the original interface's Compose service, the same storage mounts and credentials, and the saved manifest:
+
+```bash
+docker compose run --rm --no-deps --entrypoint python3 s3 \
+  /app/ceph_scaling_experiment.py --cleanup /results/ceph-scale-RUN_ID/manifest.json
+```
+
+The cleanup command acquires the run lock and validates object names against the manifest before removing them. It removes only the generated run directories, objects, and buckets. Keep the reports to investigate the failure, then use a new run for the next trial.

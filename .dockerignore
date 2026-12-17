@@ -5,3 +5,4 @@
 !docker/
 !docker/lab-entrypoint.sh
 !docker/lab-benchmark.sh
+!benchmarks/ceph_scaling_experiment.py

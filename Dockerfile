@@ -14,6 +14,7 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY benchmarks/ceph_crud_benchmark.py /app/ceph_crud_benchmark.py
+COPY benchmarks/ceph_scaling_experiment.py /app/ceph_scaling_experiment.py
 USER 1000:1000
 ENTRYPOINT ["python3", "/app/ceph_crud_benchmark.py"]
 CMD ["--help"]
